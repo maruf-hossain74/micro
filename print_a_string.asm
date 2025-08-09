@@ -10,7 +10,7 @@ main proc
     mov ds, ax    
     
     lea dx, msg
-    mov ah, 9
+    mov ah, 09h
     int 21h       
     
     mov ah, 4ch
