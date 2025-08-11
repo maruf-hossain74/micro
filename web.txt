@@ -1,0 +1,597 @@
+Registration.php:
+<?php
+    include("db.php");
+    $name = $gmail = $phone = $username = $password = $confirmpassword = "";
+    if($_SERVER["REQUEST_METHOD"] == "POST") {
+        $name = $_POST["name"];
+        $gmail = $_POST["gmail"];
+        $phone = $_POST["phone"];
+        $username = $_POST["username"];
+        $password = $_POST["password"];
+        $confirmpassword = $_POST["confirmpassword"];
+
+        $find = $conn->prepare("SELECT username FROM user_details");
+        $find->execute();
+        $result = $find->get_result();
+
+        $flag = true;
+        while($row = $result->fetch_assoc()) {
+            if($row['username'] === $username) {
+                $flag = false;
+                echo "<p style = color:red > Username is already exist! </p>";
+                break;
+            }
+        }
+        
+        if(empty($name) || empty($gmail) || empty($phone) || empty($username) || empty($password) || empty($confirmpassword)) {
+            echo "<p style = color:red > All field must be fill </p>";
+            $flag = false;
+        }
+        if(!preg_match("/^[a-zA-Z\s]+/", $name)) {
+            echo "<p style = color:red > name must contain letter or space</p>";
+            $flag = false;
+        }
+        if($password !== $confirmpassword) {
+            echo "<p style = color:red > Password doesn't match </p>";
+            $flag = false;
+        }
+        if(!preg_match("/^[\w\.-]+@[a-zA-Z\.-]+\.[a-zA-Z]{2,}$/", $gmail)) {
+            echo "<p style = color:red > Gmail is not valid </p>";
+            $flag = false;
+        }
+        if(!preg_match("/^[0-9]{11,}$/", $phone)) {
+            echo "<p style = color:red > phone number isn't valid </p>";
+            $flag = false;
+        }
+        if(strlen($password) < 6) {
+            echo "<p style = color:red > Password length must be 6 </p>";
+            $flag = false;
+        }
+
+        if($flag) {
+            $password = password_hash($password, PASSWORD_DEFAULT);
+            $stmt = $conn -> prepare("INSERT INTO user_details (name, gmail, phone, username, password) VALUES (?, ?, ?, ?, ?)");
+            $stmt->bind_param("sssss",$name, $gmail, $phone, $username, $password);
+            
+            if($stmt->execute()) {
+                echo "<p style = color:green > Registration successfull!</p>";
+                $stmt -> close();
+                header("refresh:2; url=login.php");
+            }
+        }
+    }
+?>
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>final project</title>
+</head>
+<body>
+    <form method = "POST", action = "">
+        name: <input type="text" name = "name" value="<?= $name?>"> <br><br>
+        gmail: <input type="gmail" name = "gmail"value="<?= $gmail?>"> <br><br>
+        phone: <input type="text" name = "phone"value="<?= $phone?>"> <br><br>
+        username: <input type="text" name = "username"value="<?= $username?>"> <br><br>
+        password: <input type="password" name = "password"value="<?= $password?>"> <br><br>
+        confirm password: <input type="password" name = "confirmpassword"value="<?= $confirmpassword?>"> <br><br>
+        <input style=background:green type="submit" value="register"> <br><br>
+    </form>
+    <button style = background:green; onclick="window.location.href='login.php'">Login</button>
+</body>
+</html>
+_____________________________________________________________________
+Db.php:
+<?php
+    $hostname = 'localhost';
+    $user = 'root';
+    $pass = '';
+    $dbname = 'user_autentication';
+
+    $conn = new mysqli($hostname, $user, $pass);
+
+    $sql = "CREATE DATABASE IF NOT EXISTS $dbname";
+    $conn -> query($sql);
+
+    $conn -> select_db($dbname);
+
+    $creatTable = "CREATE TABLE IF NOT EXISTS user_details(
+    name VARCHAR(100) NOT NULL,
+    gmail VARCHAR(100) NOT NULL,
+    phone VARCHAR(15) NOT NULL,
+    username VARCHAR(50) UNIQUE NOT NULL,
+    password VARCHAR(1000) NOT NULL)";
+    $conn -> query($creatTable);
+
+    $createStudentTable = "CREATE TABLE IF NOT EXISTS students(
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(100) NOT NULL,
+    roll_number VARCHAR(50) NOT NULL,
+    class VARCHAR(50) NOT NULL,
+    photo VARCHAR(255) DEFAULT NULL )";
+    $conn->query($createStudentTable);
+
+    // Gallery table
+        $createGalleryTable = "CREATE TABLE IF NOT EXISTS gallery(
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            title VARCHAR(255) NOT NULL,
+            image_path VARCHAR(255) NOT NULL
+        )";
+        $conn->query($createGalleryTable);
+?>
+____________________________________________________________________
+
+Dashboard.php:
+<?php session_start(); ?>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>deshboard</title>
+    <h1 style=text-align:center> This is your deshboard</h1>
+</head>
+<body>
+    <button onclick="window.location.href='manage_school.php'">manage_school</button>
+    <button onclick="window.location.href='manage_galary.php'">manage_galary</button>
+    <button onclick="window.location.href='Profile.php'">Profile</button>
+    <button onclick="window.location.href='logout.php'">Logout</button>
+</body>
+</html>
+______________________________________________________________________
+Login.php:
+<?php
+    session_start();
+    include("db.php");
+
+    if($_SERVER["REQUEST_METHOD"] == "POST") {
+        $username = $_POST["username"];
+        $password = $_POST["password"];
+
+        $stmt = $conn->prepare("SELECT * FROM user_details WHERE username = ?");
+        $stmt -> bind_param("s", $username);
+        $stmt -> execute();
+
+        $result = $stmt->get_result();
+        $row = $result-> fetch_assoc();
+
+        if($row && password_verify($password, $row['password'])) {
+            $_SESSION['username'] = $row['username'];
+            echo "<p style=color:green> verification successful </p>";
+            header("refresh:1; url=welcome.php");
+        }
+        else {
+            echo "<p style=color:red> Username or Password Error </p>";
+        }
+    }
+?>
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login Here</title>
+    <h1> Login Here </h1>
+</head>
+<body>
+    <form method = "POST" action = "">
+        username: <input type = "text" name = "username"> <br><br>
+        password: <input type = "password" name = "password"> <br><br>
+        <input type="submit" value="submit">
+    </form>
+    <button onclick="window.location.href='registration.php'">SignUp</button>
+</body>
+</html>
+_________________________________________________________________
+Logout.php:
+<?php
+session_start();
+session_unset(); // remove all session variables
+session_destroy(); // destroy the session
+header("Location: login.php"); // redirect to login page
+exit();
+
+____________________________________________________________________
+manage_galary.php:
+<?php
+session_start();
+include("db.php");
+
+// Redirect if not logged in
+if (!isset($_SESSION['username'])) {
+    header("Location: login.php");
+    exit();
+}
+
+// Handle Add Photo
+if (isset($_POST['add_photo'])) {
+    $title = $_POST['title'];
+    $image_path = null;
+
+    if (!empty($_FILES['photo']['name'])) {
+        $targetDir = "gallery_uploads/";
+        if (!file_exists($targetDir)) {
+            mkdir($targetDir, 0777, true);
+        }
+        $image_path = $targetDir . basename($_FILES['photo']['name']);
+        move_uploaded_file($_FILES['photo']['tmp_name'], $image_path);
+
+        $stmt = $conn->prepare("INSERT INTO gallery (title, image_path) VALUES (?, ?)");
+        $stmt->bind_param("ss", $title, $image_path);
+        $stmt->execute();
+        $stmt->close();
+    }
+    header("Location: manage_galary.php");
+    exit();
+}
+
+// Handle Delete Photo
+if (isset($_GET['delete'])) {
+    $id = intval($_GET['delete']);
+
+    // Remove file from folder
+    $stmt = $conn->prepare("SELECT image_path FROM gallery WHERE id=?");
+    $stmt->bind_param("i", $id);
+    $stmt->execute();
+    $result = $stmt->get_result();
+    if ($row = $result->fetch_assoc()) {
+        if (file_exists($row['image_path'])) {
+            unlink($row['image_path']);
+        }
+    }
+    $stmt->close();
+
+    // Remove from database
+    $stmt = $conn->prepare("DELETE FROM gallery WHERE id=?");
+    $stmt->bind_param("i", $id);
+    $stmt->execute();
+    $stmt->close();
+
+    header("Location: manage_galary.php");
+    exit();
+}
+
+// Handle Edit Title
+if (isset($_POST['edit_title'])) {
+    $id = $_POST['id'];
+    $new_title = $_POST['title'];
+
+    $stmt = $conn->prepare("UPDATE gallery SET title=? WHERE id=?");
+    $stmt->bind_param("si", $new_title, $id);
+    $stmt->execute();
+    $stmt->close();
+
+    header("Location: manage_galary.php");
+    exit();
+}
+
+// Fetch all photos
+$photos = $conn->query("SELECT * FROM gallery");
+?>
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Manage Gallery</title>
+</head>
+<body>
+    <h1>Manage Gallery</h1>
+
+    <!-- Add Photo Form -->
+    <h2>Add Photo</h2>
+    <form method="post" enctype="multipart/form-data">
+        Title: <input type="text" name="title" required><br>
+        Photo: <input type="file" name="photo" required><br>
+        <input type="submit" name="add_photo" value="Add Photo">
+    </form>
+
+    <hr>
+
+    <!-- Photo List -->
+    <h2>Photo List</h2>
+    <table border="1" cellpadding="5">
+        <tr>
+            <th>ID</th>
+            <th>Title</th>
+            <th>Photo</th>
+            <th>Actions</th>
+        </tr>
+        <?php while ($row = $photos->fetch_assoc()) { ?>
+        <tr>
+            <td><?= $row['id'] ?></td>
+            <td><?= htmlspecialchars($row['title']) ?></td>
+            <td>
+                <img src="<?= $row['image_path'] ?>" width="100">
+            </td>
+            <td>
+                <!-- Edit Title Form -->
+                <form method="post" style="display:inline-block;">
+                    <input type="hidden" name="id" value="<?= $row['id'] ?>">
+                    <input type="text" name="title" value="<?= htmlspecialchars($row['title']) ?>" required>
+                    <input type="submit" name="edit_title" value="Update Title">
+                </form>
+                <br>
+                <a href="manage_galary.php?delete=<?= $row['id'] ?>" onclick="return confirm('Delete this photo?')">Delete</a>
+            </td>
+        </tr>
+        <?php } ?>
+    </table>
+
+    <br>
+    <button onclick="window.location.href='deshboard.php'">Back to Dashboard</button>
+</body>
+</html>
+
+_____________________________________________________________
+Manage_school.php:
+<?php
+session_start();
+include("db.php");
+
+// Redirect if not logged in
+if (!isset($_SESSION['username'])) {
+    header("Location: login.php");
+    exit();
+}
+
+// Handle Add Student
+if (isset($_POST['add_student'])) {
+    $name = $_POST['name'];
+    $roll = $_POST['roll_number'];
+    $class = $_POST['class'];
+    $photo = null;
+
+    if (!empty($_FILES['photo']['name'])) {
+        $targetDir = "uploads/";
+        if (!file_exists($targetDir)) {
+            mkdir($targetDir, 0777, true);
+        }
+        $photo = $targetDir . basename($_FILES['photo']['name']);
+        move_uploaded_file($_FILES['photo']['tmp_name'], $photo);
+    }
+
+    $stmt = $conn->prepare("INSERT INTO students (name, roll_number, class, photo) VALUES (?, ?, ?, ?)");
+    $stmt->bind_param("ssss", $name, $roll, $class, $photo);
+    $stmt->execute();
+    $stmt->close();
+    header("Location: manage_school.php");
+    exit();
+}
+
+// Handle Delete Student
+if (isset($_GET['delete'])) {
+    $id = intval($_GET['delete']);
+    $stmt = $conn->prepare("DELETE FROM students WHERE id=?");
+    $stmt->bind_param("i", $id);
+    $stmt->execute();
+    $stmt->close();
+    header("Location: manage_school.php");
+    exit();
+}
+
+// Handle Edit Student
+if (isset($_POST['edit_student'])) {
+    $id = $_POST['id'];
+    $name = $_POST['name'];
+    $roll = $_POST['roll_number'];
+    $class = $_POST['class'];
+
+    if (!empty($_FILES['photo']['name'])) {
+        $targetDir = "uploads/";
+        if (!file_exists($targetDir)) {
+            mkdir($targetDir, 0777, true);
+        }
+        $photo = $targetDir . basename($_FILES['photo']['name']);
+        move_uploaded_file($_FILES['photo']['tmp_name'], $photo);
+
+        $stmt = $conn->prepare("UPDATE students SET name=?, roll_number=?, class=?, photo=? WHERE id=?");
+        $stmt->bind_param("ssssi", $name, $roll, $class, $photo, $id);
+    } else {
+        $stmt = $conn->prepare("UPDATE students SET name=?, roll_number=?, class=? WHERE id=?");
+        $stmt->bind_param("sssi", $name, $roll, $class, $id);
+    }
+
+    $stmt->execute();
+    $stmt->close();
+    header("Location: manage_school.php");
+    exit();
+}
+
+// Fetch all students
+$students = $conn->query("SELECT * FROM students");
+?>
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Manage School</title>
+</head>
+<body>
+    <h1>Manage Students</h1>
+
+    <!-- Add Student Form -->
+    <h2>Add Student</h2>
+    <form method="post" enctype="multipart/form-data">
+        Name: <input type="text" name="name" required> <br>
+        Roll Number: <input type="text" name="roll_number" required> <br>
+        Class: <input type="text" name="class" required> <br>
+        Photo: <input type="file" name="photo"> <br>
+        <input type="submit" name="add_student" value="Add Student">
+    </form>
+
+    <hr>
+
+    <!-- Student List -->
+    <h2>Student List</h2>
+    <table border="1" cellpadding="5">
+        <tr>
+            <th>ID</th>
+            <th>Name</th>
+            <th>Roll Number</th>
+            <th>Class</th>
+            <th>Photo</th>
+            <th>Actions</th>
+        </tr>
+        <?php while ($row = $students->fetch_assoc()) { ?>
+        <tr>
+            <td><?= $row['id'] ?></td>
+            <td><?= htmlspecialchars($row['name']) ?></td>
+            <td><?= htmlspecialchars($row['roll_number']) ?></td>
+            <td><?= htmlspecialchars($row['class']) ?></td>
+            <td>
+                <?php if ($row['photo']) { ?>
+                    <img src="<?= $row['photo'] ?>" width="50">
+                <?php } else { echo "No Photo"; } ?>
+            </td>
+            <td>
+                <!-- Edit Form -->
+                <form method="post" enctype="multipart/form-data" style="display:inline-block;">
+                    <input type="hidden" name="id" value="<?= $row['id'] ?>">
+                    Name: <input type="text" name="name" value="<?= htmlspecialchars($row['name']) ?>" required><br>
+                    Roll: <input type="text" name="roll_number" value="<?= htmlspecialchars($row['roll_number']) ?>" required><br>
+                    Class: <input type="text" name="class" value="<?= htmlspecialchars($row['class']) ?>" required><br>
+                    Photo: <input type="file" name="photo"><br>
+                    <input type="submit" name="edit_student" value="Update">
+                </form>
+                <br>
+                <a href="manage_school.php?delete=<?= $row['id'] ?>" onclick="return confirm('Are you sure?')">Delete</a>
+            </td>
+        </tr>
+        <?php } ?>
+    </table>
+
+    <br>
+    <button onclick="window.location.href='deshboard.php'">Back to Dashboard</button>
+</body>
+</html>
+
+___________________________________________________________
+Profile.php:
+<?php
+session_start();
+include("db.php");
+
+// Redirect to login if not logged in
+if (!isset($_SESSION['username'])) {
+    header("Location: login.php");
+    exit();
+}
+
+$username = $_SESSION['username'];
+
+// Fetch user details
+$stmt = $conn->prepare("SELECT name, gmail, phone, username FROM user_details WHERE username = ?");
+$stmt->bind_param("s", $username);
+$stmt->execute();
+$result = $stmt->get_result();
+$user = $result->fetch_assoc();
+$stmt->close();
+?>
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Profile</title>
+</head>
+<body>
+    <h1>Your Profile</h1>
+    <p><strong>Name:</strong> <?= htmlspecialchars($user['name']) ?></p>
+    <p><strong>Email:</strong> <?= htmlspecialchars($user['gmail']) ?></p>
+    <p><strong>Phone:</strong> <?= htmlspecialchars($user['phone']) ?></p>
+    <p><strong>Username:</strong> <?= htmlspecialchars($user['username']) ?></p>
+    <button onclick="window.location.href='deshboard.php'">Back to Dashboard</button>
+</body>
+</html>
+
+___________________________________________________________
+
+Registration.php:
+<?php
+    include("db.php");
+    $name = $gmail = $phone = $username = $password = $confirmpassword = "";
+    if($_SERVER["REQUEST_METHOD"] == "POST") {
+        $name = $_POST["name"];
+        $gmail = $_POST["gmail"];
+        $phone = $_POST["phone"];
+        $username = $_POST["username"];
+        $password = $_POST["password"];
+        $confirmpassword = $_POST["confirmpassword"];
+
+        $find = $conn->prepare("SELECT username FROM user_details");
+        $find->execute();
+        $result = $find->get_result();
+
+        $flag = true;
+        while($row = $result->fetch_assoc()) {
+            if($row['username'] === $username) {
+                $flag = false;
+                echo "<p style = color:red > Username is already exist! </p>";
+                break;
+            }
+        }
+        
+        if(empty($name) || empty($gmail) || empty($phone) || empty($username) || empty($password) || empty($confirmpassword)) {
+            echo "<p style = color:red > All field must be fill </p>";
+            $flag = false;
+        }
+        if(!preg_match("/^[a-zA-Z\s]+/", $name)) {
+            echo "<p style = color:red > name must contain letter or space</p>";
+            $flag = false;
+        }
+        if($password !== $confirmpassword) {
+            echo "<p style = color:red > Password doesn't match </p>";
+            $flag = false;
+        }
+        if(!preg_match("/^[\w\.-]+@[a-zA-Z\.-]+\.[a-zA-Z]{2,}$/", $gmail)) {
+            echo "<p style = color:red > Gmail is not valid </p>";
+            $flag = false;
+        }
+        if(!preg_match("/^[0-9]{11,}$/", $phone)) {
+            echo "<p style = color:red > phone number isn't valid </p>";
+            $flag = false;
+        }
+        if(strlen($password) < 6) {
+            echo "<p style = color:red > Password length must be 6 </p>";
+            $flag = false;
+        }
+
+        if($flag) {
+            $password = password_hash($password, PASSWORD_DEFAULT);
+            $stmt = $conn -> prepare("INSERT INTO user_details (name, gmail, phone, username, password) VALUES (?, ?, ?, ?, ?)");
+            $stmt->bind_param("sssss",$name, $gmail, $phone, $username, $password);
+            
+            if($stmt->execute()) {
+                echo "<p style = color:green > Registration successfull!</p>";
+                $stmt -> close();
+                header("refresh:2; url=login.php");
+            }
+        }
+    }
+?>
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>final project</title>
+</head>
+<body>
+    <form method = "POST", action = "">
+        name: <input type="text" name = "name" value="<?= $name?>"> <br><br>
+        gmail: <input type="gmail" name = "gmail"value="<?= $gmail?>"> <br><br>
+        phone: <input type="text" name = "phone"value="<?= $phone?>"> <br><br>
+        username: <input type="text" name = "username"value="<?= $username?>"> <br><br>
+        password: <input type="password" name = "password"value="<?= $password?>"> <br><br>
+        confirm password: <input type="password" name = "confirmpassword"value="<?= $confirmpassword?>"> <br><br>
+        <input style=background:green type="submit" value="register"> <br><br>
+    </form>
+    <button style = background:green; onclick="window.location.href='login.php'">Login</button>
+</body>
+</html>
+___________________________________________________
+Welcome.php:
+<?php session_start(); ?>
+<h1 style=text-align:center>Welcome, <?php echo $_SESSION['username']; ?>!</h1>
+<?php header("refresh:1; url='deshboard.php'") ?>
+
